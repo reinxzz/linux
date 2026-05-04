@@ -1,0 +1,12 @@
+$TTL 604800
+@   IN  SOA ujikom-ridho.net. root.ujikom-ridho.net. (
+                2         ; Serial
+           604800         ; Refresh
+            86400         ; Retry
+          2419200         ; Expire
+           604800 )       ; Negative Cache TTL
+;
+@       IN  NS      ujikom-ridho.net.
+@       IN  A       172.20.3.3
+www     IN  A       172.20.3.3
+mail    IN  A       172.20.3.4

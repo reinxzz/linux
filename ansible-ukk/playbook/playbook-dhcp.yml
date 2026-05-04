@@ -1,0 +1,26 @@
+- name: Konfigurasi DHCP Server
+  hosts: controller
+  become: yes
+  tasks:
+    - name: Install DHCP server
+      apt:
+        name: isc-dhcp-server
+        state: present
+
+    - name: Tentukan interface DHCP
+      copy:
+        src: files/dhcp/isc-dhcp-server
+        dest: /etc/default/isc-dhcp-server
+      notify: restart dhcp
+
+    - name: Copy dhcpd.conf
+      copy:
+        src: files/dhcp/dhcpd.conf
+        dest: /etc/dhcp/dhcpd.conf
+      notify: restart dhcp
+
+  handlers:
+    - name: restart dhcp
+      systemd:
+        name: isc-dhcp-server
+        state: restarted

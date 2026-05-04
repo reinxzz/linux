@@ -1,0 +1,45 @@
+- name: Konfigurasi Web Server HTTPS dengan Reverse Proxy
+  hosts: controller
+  become: yes
+  tasks:
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Buat direktori SSL
+      file:
+        path: /etc/nginx/ssl
+        state: directory
+
+    - name: Generate Self-Signed Certificate
+      shell: |
+        openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+        -keyout /etc/nginx/ssl/ujikom.key \
+        -out /etc/nginx/ssl/ujikom.crt \
+        -subj "/C=ID/ST=JawaBarat/L=Bogor/O=SMKN1/OU=SIJA/CN=ujikom-ridho.net"
+      args:
+        creates: /etc/nginx/ssl/ujikom.crt
+
+    - name: Copy konfigurasi Nginx SSL
+      copy:
+        src: files/nginx/ujikom-ssl.conf
+        dest: /etc/nginx/sites-available/ujikom-ssl.conf
+
+    - name: Aktifkan site
+      file:
+        src: /etc/nginx/sites-available/ujikom-ssl.conf
+        dest: /etc/nginx/sites-enabled/ujikom-ssl.conf
+        state: link
+
+    - name: Nonaktifkan default
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: restart nginx
+
+  handlers:
+    - name: restart nginx
+      systemd:
+        name: nginx
+        state: restarted

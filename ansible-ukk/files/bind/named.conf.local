@@ -1,0 +1,9 @@
+zone "ujikom-ridho.net" {
+    type master;
+(1 tab)    file "/etc/bind/forward.zone";
+};
+
+zone "3.20.172.in-addr.arpa" {
+    type master;
+    file "/etc/bind/reverse.zone";
+};

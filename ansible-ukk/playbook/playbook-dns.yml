@@ -1,0 +1,31 @@
+- name: Konfigurasi DNS Server
+  hosts: controller
+  become: yes
+  tasks:
+    - name: Install BIND9
+      apt:
+        name: bind9
+        state: present
+
+    - name: Copy file konfigurasi DNS
+      copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: bind
+        group: bind
+      loop:
+        - { src: files/bind/named.conf.local, dest: /etc/bind/named.conf.local }
+        - { src: files/bind/forward.zone, dest: /etc/bind/forward.zone }
+        - { src: files/bind/reverse.zone, dest: /etc/bind/reverse.zone }
+      notify: restart bind9
+
+    - name: Set local DNS resolver
+      copy:
+        src: files/resolv.conf
+        dest: /etc/resolv.conf
+
+  handlers:
+    - name: restart bind9
+      systemd:
+        name: bind9
+        state: restarted

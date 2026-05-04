@@ -1,0 +1,88 @@
+- name: Deployment Docker Laravel UKK
+  hosts: controller
+  become: no
+  vars:
+    repo_url: "https://github.com/lewyinn/lintasawan-ujikom.git"
+    project_dir: "/lintasawan"
+    image_name: "lewyinn/laravel-ukk:latest"
+  tasks:
+    # 2. Clone repository (jika belum ada)
+    - name: Clone repository Laravel
+      git:
+        repo: "{{ repo_url }}"
+        dest: "{{ project_dir }}"
+        clone: yes
+        update: yes
+        force: yes
+      become: no
+      register: clone_result
+
+    # 3. Copy file-file Docker ke direktori project
+    - name: Copy Dockerfile
+      copy:
+        src: files/laravel/Dockerfile
+        dest: "{{ project_dir }}/Dockerfile"
+      become: no
+
+    - name: Copy nginx-lb.conf
+      copy:
+        src: files/laravel/nginx-lb.conf
+        dest: "{{ project_dir }}/nginx-lb.conf"
+      become: no
+
+    - name: Copy docker-compose.yml
+      copy:
+        src: files/laravel/docker-compose.yml
+        dest: "{{ project_dir }}/docker-compose.yml"
+      become: no
+
+    # 4. Build image Docker (gunakan docker_image, atau command shell)
+    - name: Build Docker image
+      docker_image:
+        name: "{{ image_name }}"
+        build:
+          path: "{{ project_dir }}"
+          dockerfile: Dockerfile
+        source: build
+        state: present
+        push: yes
+      become: no
+
+    # 5. Jalankan docker compose up
+    - name: Jalankan docker compose up
+      command:
+        cmd: docker compose up -d --force-recreate
+        chdir: "{{ project_dir }}"
+
+    # 6. Tunggu beberapa detik agar container siap
+    - name: Tunggu container stabil
+      pause:
+        seconds: 30
+
+    # 7. Inisialisasi Laravel (artisan commands)
+    - name: Generate key dan tampilkan (optional)
+      command:
+        cmd: docker exec app1 php /lintasawan/artisan key:generate --show
+      register: key_output
+      become: no
+
+    - name: Jalankan migrate
+      command:
+        cmd: docker exec app1 php /lintasawan/artisan migrate --force
+      become: no
+
+    - name: Storage link
+      command:
+        cmd: docker exec app1 php /lintasawan/artisan storage:link
+      become: no
+
+    - name: Clear cache
+      command:
+        cmd: "docker exec {{ item }} php /lintasawan/artisan optimize:clear"
+      loop:
+        - app1
+        - app2
+      become: no
+
+    - name: Run Database Seeder
+      command: docker exec app1 php artisan db:seed

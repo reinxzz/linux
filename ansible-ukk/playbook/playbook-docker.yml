@@ -1,0 +1,120 @@
+---
+- name: Siapkan Docker di VM2
+  hosts: vm2
+  become: yes
+  vars:
+    ansible_user: "{{ ansible_ssh_user }}"   # akan menggunakan user yang terhubung
+  tasks:
+    # === UPDATE SISTEM ===
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+
+    - name: Upgrade semua paket
+      apt:
+        upgrade: dist
+        autoremove: yes
+
+    # === HAPUS DOCKER LAMA ===
+    - name: Hapus Docker versi lama
+      apt:
+        name:
+          - docker
+          - docker-engine
+          - docker.io
+          - containerd
+          - runc
+          - docker-compose
+          - docker-compose-plugin
+        state: absent
+        purge: yes
+      ignore_errors: yes
+
+    # === INSTALL DEPENDENCIES ===
+    - name: Install dependencies
+      apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+
+    # === GPG KEY & REPO ===
+    - name: Buat direktori keyrings
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download GPG key Docker
+      shell: |
+        curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+        chmod a+r /etc/apt/keyrings/docker.gpg
+      args:
+        creates: /etc/apt/keyrings/docker.gpg
+
+    - name: Tambah repository Docker
+      shell: |
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+      args:
+        creates: /etc/apt/sources.list.d/docker.list
+
+    # === INSTALL DOCKER ===
+    - name: Update apt setelah tambah repo
+      apt:
+        update_cache: yes
+
+    - name: Install Docker Engine & Plugin
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+
+    - name: Enable & start Docker
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Tambahkan user ke grup docker
+      user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: yes
+
+    - name: Reset koneksi SSH agar grup baru berlaku
+      meta: reset_connection
+
+    # === VERIFIKASI ===
+    - name: Cek versi Docker
+      command: docker --version
+      register: docker_ver
+
+    - name: Cek info Docker
+      command: docker info
+      register: docker_info
+
+    - name: Tampilkan hasil verifikasi
+      debug:
+        msg:
+          - "Versi: {{ docker_ver.stdout }}"
+          - "Status: Docker berfungsi tanpa sudo"
+
+    # === JALANKAN CONTAINER WEB SERVER SEDERHANA (VERIFIKASI) ===
+    - name: Jalankan container Nginx sederhana di port 8080 (hanya untuk tes)
+      docker_container:
+        name: web-test
+        image: nginx:latest
+        state: started
+        ports:
+          - "8080:80"
+      register: container_result
+
+    - name: Tampilkan status container
+      debug:
+        var: container_result.container.State.Status
